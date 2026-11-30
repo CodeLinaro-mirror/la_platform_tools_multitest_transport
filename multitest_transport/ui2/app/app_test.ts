@@ -15,7 +15,7 @@
  */
 
 import {Location} from '@angular/common';
-import {DebugElement} from '@angular/core';
+import {DebugElement, NgZone} from '@angular/core';
 import {ComponentFixture, TestBed, fakeAsync, tick} from '@angular/core/testing';
 import {Event, NavigationEnd, Router, RouterModule} from '@angular/router';
 import {of as observableOf, Subject} from 'rxjs';
@@ -174,11 +174,16 @@ describe('Mtt', () => {
     expect(sidenav.hasAttribute('inert')).toBeTrue();
     expect(footer.hasAttribute('inert')).toBeTrue();
     expect(main.hasAttribute('inert')).toBeFalse();
+    // Look only, so that the mouse wheel still scrolls the dialogs in the
+    // iframe.
+    expect(getComputedStyle(backdrop).pointerEvents).toBe('none');
 
-    // Keeps the focus in the iframe, e.g. so that Escape closes the dialog.
+    // Keeps the focus in the iframe, e.g. so that Escape closes the dialog: a
+    // click on the dimmed side navigation lands on its container.
+    const sidenavContainer = getEl(el, 'mat-sidenav-container');
     const mousedown =
         new MouseEvent('mousedown', {bubbles: true, cancelable: true});
-    backdrop.dispatchEvent(mousedown);
+    sidenavContainer.dispatchEvent(mousedown);
     expect(mousedown.defaultPrevented).toBeTrue();
 
     appBackdropService.hide();
@@ -187,6 +192,39 @@ describe('Mtt', () => {
     expect(toolbar.hasAttribute('inert')).toBeFalse();
     expect(sidenav.hasAttribute('inert')).toBeFalse();
     expect(footer.hasAttribute('inert')).toBeFalse();
+    const mousedownWhenHidden =
+        new MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    sidenavContainer.dispatchEvent(mousedownWhenHidden);
+    expect(mousedownWhenHidden.defaultPrevented).toBeFalse();
+  });
+
+  it('should keep the focus in the iframe outside the Angular zone', () => {
+    // So that a mouse press anywhere in the app runs no change detection.
+    let inAngularZone: boolean|undefined;
+    spyOnProperty(TestBed.inject(AppBackdropService).state$, 'value')
+        .and.callFake(() => {
+          inAngularZone = NgZone.isInAngularZone();
+          return {visible: true, clipPath: 'none'};
+        });
+
+    const mousedown =
+        new MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    getEl(el, 'mat-sidenav-container').dispatchEvent(mousedown);
+
+    expect(mousedown.defaultPrevented).toBeTrue();
+    expect(inAngularZone).toBeFalse();
+  });
+
+  it('should stop keeping the focus in the iframe when destroyed', () => {
+    TestBed.inject(AppBackdropService).show('polygon(0 0, 1px 0, 0 1px)');
+    const host: HTMLElement = mttFixture.nativeElement;
+    mttFixture.destroy();
+
+    const mousedown =
+        new MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    host.dispatchEvent(mousedown);
+
+    expect(mousedown.defaultPrevented).toBeFalse();
   });
 
   describe('Legacy UI switcher', () => {

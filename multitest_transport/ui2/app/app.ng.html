@@ -258,13 +258,13 @@
   Dims the whole app while a dialog of the embedded Lab Console (V6) iframe is
   open: the dialog's own backdrop only covers the iframe, so this one covers the
   rest of the page, leaving out the area of the iframe (see AppBackdropService).
-  Mousedown is ignored to keep the focus in the iframe, e.g. so that Escape still
-  closes the dialog.
+  It only dims: the mouse goes through it, the dimmed parts are inert, and
+  Mtt.keepIframeFocus keeps the focus in the iframe, e.g. so that Escape
+  still closes the dialog.
 -->
 <div
   *ngIf="appBackdropService.state$ | async as backdrop"
   class="app-backdrop"
   [class.showing]="backdrop.visible"
   [style.clip-path]="backdrop.clipPath"
-  (mousedown)="$event.preventDefault()"
 ></div>

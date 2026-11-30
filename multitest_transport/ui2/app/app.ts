@@ -17,7 +17,7 @@
 import {PortalModule} from '@angular/cdk/portal';
 import {ScrollingModule} from '@angular/cdk/scrolling';
 import {HTTP_INTERCEPTORS, HttpClientModule} from '@angular/common/http';
-import {ChangeDetectionStrategy, Component, ElementRef, Inject, NgModule, OnDestroy, OnInit, provideZoneChangeDetection, ViewChild} from '@angular/core';
+import {ChangeDetectionStrategy, Component, ElementRef, Inject, NgModule, NgZone, OnDestroy, OnInit, provideZoneChangeDetection, ViewChild} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogRef} from '@angular/material/dialog';
 import {MatSlideToggleModule} from '@angular/material/slide-toggle';
 import {MatTooltipModule} from '@angular/material/tooltip';
@@ -265,12 +265,28 @@ export class Mtt implements OnDestroy, OnInit {
    */
   readonly showLabConsoleToggle$: Observable<boolean>;
   private readonly destroy = new ReplaySubject<void>();
+  /**
+   * Keeps the focus in the Lab Console iframe while one of its dialogs dims
+   * the app, e.g. so that Escape still closes the dialog: the backdrop lets
+   * the mouse through, and a click on the dimmed (inert) toolbar, side
+   * navigation or footer lands on the app around them. Listens to the
+   * mousedown events of the app's root element outside the Angular zone (see
+   * ngOnInit): it changes no state, so a mouse press needs no change
+   * detection.
+   */
+  private readonly keepIframeFocus = (event: MouseEvent) => {
+    if (this.appBackdropService.state$.value.visible) {
+      event.preventDefault();
+    }
+  };
 
   constructor(
       private readonly analytics: AnalyticsService,
       private readonly commonParamsService: CommonParamsService,
       private readonly dialog: MatDialog,
+      private readonly hostElement: ElementRef<HTMLElement>,
       private readonly navigationEventService: NavigationEventService,
+      private readonly ngZone: NgZone,
       private readonly router: Router,
       readonly userService: UserService,
       readonly preferenceService: PreferenceService,
@@ -307,9 +323,15 @@ export class Mtt implements OnDestroy, OnInit {
     // Registered before the routed pages are created (static view query), so
     // that a page activated on the initial navigation already finds the slot.
     this.headerSlotService.setSlotElement(this.headerSlot.nativeElement);
+    this.ngZone.runOutsideAngular(() => {
+      this.hostElement.nativeElement.addEventListener(
+          'mousedown', this.keepIframeFocus);
+    });
   }
 
   ngOnDestroy() {
+    this.hostElement.nativeElement.removeEventListener(
+        'mousedown', this.keepIframeFocus);
     this.headerSlotService.setSlotElement(null);
     this.destroy.next();
     this.destroy.complete();

@@ -212,6 +212,10 @@ mat-toolbar {
   background: rgba(0, 0, 0, 0.32);
   inset: 0;
   opacity: 0;
+  // Look only, even while showing: Chrome picks the target of a mouse wheel
+  // scroll as if the backdrop also covered its clip-path hole, so a backdrop
+  // catching the mouse kept the dialogs in the iframe from scrolling. The
+  // dimmed toolbar, side navigation and footer are inert instead.
   pointer-events: none;
   position: fixed;
   // Fade-out: only as long as the dialog's exit animation, at the end of which
@@ -222,7 +226,6 @@ mat-toolbar {
 
   &.showing {
     opacity: 1;
-    pointer-events: auto;
     // Fade-in: same as the CDK backdrop.
     transition-duration: 400ms;
   }
