@@ -972,9 +972,11 @@ def _WriteConfigVersions(
       os.remove(versions_path)
     return
 
-  with open(versions_path, "w", encoding="utf-8") as f:
-    json.dump(metadata, f, indent=2)
-  os.chmod(versions_path, node_permissions.BASE_FILE_MODE)
+  node_permissions.WriteFileWithMode(
+      versions_path,
+      json.dumps(metadata, indent=2),
+      node_permissions.BASE_FILE_MODE,
+  )
 
 
 def _ResolveAndMaterializeFromManifest(

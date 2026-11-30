@@ -36,6 +36,7 @@ import os
 import pwd
 import shutil
 import stat
+import tempfile
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -213,6 +214,46 @@ def CopyFileWithMode(src: str, dst: str, mode: int) -> None:
     os.remove(dst)
   shutil.copyfile(src, dst)
   os.chmod(dst, mode)
+
+
+def WriteFileWithMode(path: str, content: str, mode: int) -> None:
+  """Atomically writes text content to path with an explicit file mode.
+
+  Writes to a fresh temporary file in the same directory, sets its mode, and
+  replaces the destination inode with `os.replace`. Because the temp file is
+  always owned by the current user, `os.chmod` succeeds even when `path` already
+  exists and is owned by another user in the same group (for example, `root`
+  after `sudo mtt node <role> join`), and the new inode inherits the group of
+  the setgid parent directory.
+
+  Args:
+    path: Destination file path.
+    content: Text content to write (UTF-8 encoded).
+    mode: File mode to apply before replacing the destination.
+  """
+  parent = os.path.dirname(os.path.abspath(path))
+  prefix = f".{os.path.basename(path)}."
+  temp_path: Optional[str] = None
+  try:
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=parent,
+        prefix=prefix,
+        suffix=".tmp",
+        delete=False,
+    ) as f:
+      temp_path = f.name
+      f.write(content)
+    os.chmod(temp_path, mode)
+    os.replace(temp_path, path)
+    temp_path = None
+  finally:
+    if temp_path and os.path.exists(temp_path):
+      try:
+        os.remove(temp_path)
+      except OSError:
+        pass
 
 
 def _ChownGroup(path: str, gid: int, is_link: bool = False) -> None:

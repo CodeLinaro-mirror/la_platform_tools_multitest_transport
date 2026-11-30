@@ -581,6 +581,7 @@ py_test(
     deps = [
         ":gcp_param_manager_lib",
         ":node_config_lib",
+        ":node_permissions_lib",
         "@tradefed_cluster//tradefed_cluster/configs:lab_config_lib",
         third_party("absl/testing:absltest"),
         third_party("yaml"),

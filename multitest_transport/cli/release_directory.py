@@ -26,7 +26,7 @@ import logging
 import os
 import re
 import shutil
-from typing import Any, Optional
+from typing import Optional
 import uuid
 from multitest_transport.cli import node_permissions
 import yaml
@@ -82,23 +82,6 @@ def _BuildRevisionDict(image_ref: str, src_dir: str) -> dict[str, str]:
           "Could not read %s; writing build-only revision.", versions_path
       )
   return revision
-
-
-def _WriteJsonWithMode(path: str, data: dict[str, Any], mode: int) -> None:
-  """Atomically writes a JSON file with explicit file mode."""
-  parent = os.path.dirname(path)
-  temp_path = os.path.join(parent, f".tmp_{uuid.uuid4().hex[:8]}.json")
-  try:
-    with open(temp_path, "w", encoding="utf-8") as f:
-      json.dump(data, f, indent=2)
-    os.chmod(temp_path, mode)
-    os.replace(temp_path, path)
-  finally:
-    if os.path.exists(temp_path):
-      try:
-        os.remove(temp_path)
-      except OSError:
-        pass
 
 
 class ReleaseDirectoryManager:
@@ -329,9 +312,9 @@ class ReleaseDirectoryManager:
       return
     src_dir = os.path.abspath(source_dir) if source_dir else self._config_dir
     revision = _BuildRevisionDict(image_ref, src_dir)
-    _WriteJsonWithMode(
+    node_permissions.WriteFileWithMode(
         os.path.join(active_dir, _REVISION_FILENAME),
-        revision,
+        json.dumps(revision, indent=2),
         node_permissions.BASE_FILE_MODE,
     )
 
@@ -405,14 +388,16 @@ class ReleaseDirectoryManager:
         "image_ref": image_ref,
         "flags": flags_list,
     }
-    with open(dst_flags, "w", encoding="utf-8") as f:
-      yaml.dump(flags_data, f, default_flow_style=False, sort_keys=False)
-    os.chmod(dst_flags, node_permissions.BASE_FILE_MODE)
+    node_permissions.WriteFileWithMode(
+        dst_flags,
+        yaml.dump(flags_data, default_flow_style=False, sort_keys=False),
+        node_permissions.BASE_FILE_MODE,
+    )
 
     revision = _BuildRevisionDict(image_ref, src_dir)
-    _WriteJsonWithMode(
+    node_permissions.WriteFileWithMode(
         os.path.join(release_dir, _REVISION_FILENAME),
-        revision,
+        json.dumps(revision, indent=2),
         node_permissions.BASE_FILE_MODE,
     )
 

@@ -17,11 +17,13 @@
 import json
 import os
 import shutil
+import stat
 import tempfile
 from unittest import mock
 from absl.testing import absltest
 from multitest_transport.cli import gcp_param_manager
 from multitest_transport.cli import node_config
+from multitest_transport.cli import node_permissions
 from tradefed_cluster.configs import lab_config
 import yaml
 
@@ -1572,6 +1574,45 @@ service_account_key_path: {key_path}
     )
 
     self.assertFalse(os.path.exists(stale_versions))
+
+  def testWriteConfigVersions_replacesInodeWithoutChmodingExistingPath(self):
+    var_config_dir = os.path.join(self.test_dir, "var_config")
+    os.makedirs(var_config_dir, exist_ok=True)
+    versions_path = os.path.join(
+        var_config_dir, node_config.CONFIG_VERSIONS_FILENAME
+    )
+    with open(versions_path, "w", encoding="utf-8") as f:
+      json.dump({"tenant_config_version": "v1"}, f)
+    old_inode = os.stat(versions_path).st_ino
+
+    real_chmod = os.chmod
+    chmod_targets: list[str] = []
+
+    def _TrackedChmod(path: str, mode: int) -> None:
+      chmod_targets.append(os.path.abspath(path))
+      if os.path.abspath(path) == os.path.abspath(versions_path):
+        raise PermissionError(1, "Operation not permitted", path)
+      real_chmod(path, mode)
+
+    with mock.patch.object(os, "chmod", side_effect=_TrackedChmod):
+      node_config._WriteConfigVersions(
+          var_config_dir, {"tenant": "v2", "pool": "p1"}
+      )
+
+    self.assertNotEqual(os.stat(versions_path).st_ino, old_inode)
+    self.assertEqual(
+        stat.S_IMODE(os.stat(versions_path).st_mode),
+        node_permissions.BASE_FILE_MODE,
+    )
+    self.assertNotIn(os.path.abspath(versions_path), chmod_targets)
+    with open(versions_path, "r", encoding="utf-8") as f:
+      self.assertEqual(
+          json.load(f),
+          {"tenant_config_version": "v2", "pool_config_version": "p1"},
+      )
+    self.assertEqual(
+        os.listdir(var_config_dir), [node_config.CONFIG_VERSIONS_FILENAME]
+    )
 
 
 if __name__ == "__main__":

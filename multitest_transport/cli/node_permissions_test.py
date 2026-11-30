@@ -205,6 +205,62 @@ class NodePermissionsTest(absltest.TestCase):
     self.assertEqual(_Mode(dst), node_permissions.BASE_FILE_MODE)
 
   # ==========================================================================
+  # WriteFileWithMode
+  # ==========================================================================
+
+  def testWriteFileWithMode(self):
+    dst = os.path.join(self.base_dir, "config.json")
+    node_permissions.WriteFileWithMode(
+        dst, '{"k": "v"}', node_permissions.BASE_FILE_MODE
+    )
+    self.assertEqual(_Mode(dst), node_permissions.BASE_FILE_MODE)
+    with open(dst, "r", encoding="utf-8") as f:
+      self.assertEqual(f.read(), '{"k": "v"}')
+    self.assertEqual(os.listdir(self.base_dir), ["config.json"])
+
+  def testWriteFileWithMode_replacesInodeWithoutChmodingExistingPath(self):
+    dst = os.path.join(self.base_dir, "config.json")
+    self.create_tempfile(dst, content="old")
+    os.chmod(dst, 0o600)
+    old_inode = os.stat(dst).st_ino
+
+    real_chmod = os.chmod
+    chmod_targets: list[str] = []
+
+    def _TrackedChmod(path: str, mode: int) -> None:
+      chmod_targets.append(os.path.abspath(path))
+      if os.path.abspath(path) == os.path.abspath(dst):
+        raise PermissionError(1, "Operation not permitted", path)
+      real_chmod(path, mode)
+
+    with mock.patch.object(os, "chmod", side_effect=_TrackedChmod):
+      node_permissions.WriteFileWithMode(
+          dst, "new", node_permissions.BASE_FILE_MODE
+      )
+
+    self.assertNotEqual(os.stat(dst).st_ino, old_inode)
+    self.assertEqual(_Mode(dst), node_permissions.BASE_FILE_MODE)
+    self.assertNotIn(os.path.abspath(dst), chmod_targets)
+    self.assertLen(chmod_targets, 1)
+    with open(dst, "r", encoding="utf-8") as f:
+      self.assertEqual(f.read(), "new")
+    self.assertEqual(os.listdir(self.base_dir), ["config.json"])
+
+  def testWriteFileWithMode_cleansUpTempFileOnError(self):
+    dst = os.path.join(self.base_dir, "config.json")
+    self.create_tempfile(dst, content="original")
+
+    with mock.patch.object(os, "replace", side_effect=OSError("disk full")):
+      with self.assertRaises(OSError):
+        node_permissions.WriteFileWithMode(
+            dst, "new", node_permissions.BASE_FILE_MODE
+        )
+
+    with open(dst, "r", encoding="utf-8") as f:
+      self.assertEqual(f.read(), "original")
+    self.assertEqual(os.listdir(self.base_dir), ["config.json"])
+
+  # ==========================================================================
   # ApplyPolicy
   # ==========================================================================
 

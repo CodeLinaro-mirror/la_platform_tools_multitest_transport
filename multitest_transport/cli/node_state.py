@@ -42,7 +42,6 @@ import logging
 import os
 import sys
 from typing import Any, Callable, NoReturn, Optional
-import uuid
 from multitest_transport.cli import compose_directory
 from multitest_transport.cli import docker_image
 from multitest_transport.cli import host_env as host_env_lib
@@ -481,22 +480,17 @@ class NodeStateManager:
     """
     if self._journal is None:
       return False
-    temp_file = f"{self._journal_file}.tmp.{os.getpid()}_{uuid.uuid4().hex[:6]}"
     try:
-      with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(self._journal, f, indent=2)
-      os.chmod(temp_file, node_permissions.BASE_FILE_MODE)
-      os.replace(temp_file, self._journal_file)
+      node_permissions.WriteFileWithMode(
+          self._journal_file,
+          json.dumps(self._journal, indent=2),
+          node_permissions.BASE_FILE_MODE,
+      )
       return True
     except OSError:
       # The journal is a report, not a dependency: losing it must not fail a
       # pipeline that is otherwise able to run.
       logger.exception("Failed to write journal: %s", self._journal_file)
-      if os.path.exists(temp_file):
-        try:
-          os.remove(temp_file)
-        except OSError:
-          pass
       return False
 
   # ==========================================================================

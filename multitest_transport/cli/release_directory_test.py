@@ -19,6 +19,7 @@ import os
 import shutil
 import stat
 import tempfile
+from unittest import mock
 from absl.testing import absltest
 from multitest_transport.cli import node_permissions
 from multitest_transport.cli import release_directory
@@ -429,6 +430,39 @@ class ReleaseDirectoryTest(absltest.TestCase):
         self.manager.GetActiveRevision(),
         {"build": image_ref, "tenant_config_version": "v_tenant"},
     )
+
+  def testStageRelease_replacesPinnedFlagsInodeWithoutChmodingExistingPath(
+      self,
+  ):
+    self._populate_config(flags=("--port=8000",))
+    image_ref = "gcr.io/proj/mtt-worker@sha256:abc12345"
+    release_dir = self.manager.StageRelease(image_ref)
+    flags_path = os.path.join(release_dir, "pinned_mtt_flags.yaml")
+    old_inode = os.stat(flags_path).st_ino
+
+    real_chmod = os.chmod
+    chmod_targets: list[str] = []
+
+    def _tracked_chmod(path: str, mode: int) -> None:
+      chmod_targets.append(os.path.abspath(path))
+      if os.path.abspath(path) == os.path.abspath(flags_path):
+        raise PermissionError(1, "Operation not permitted", path)
+      real_chmod(path, mode)
+
+    with mock.patch.object(os, "chmod", side_effect=_tracked_chmod):
+      self.manager.StageRelease(image_ref)
+
+    self.assertNotEqual(os.stat(flags_path).st_ino, old_inode)
+    self.assertEqual(
+        stat.S_IMODE(os.stat(flags_path).st_mode),
+        node_permissions.BASE_FILE_MODE,
+    )
+    self.assertNotIn(os.path.abspath(flags_path), chmod_targets)
+    with open(flags_path, "r", encoding="utf-8") as f:
+      self.assertEqual(
+          yaml.safe_load(f),
+          {"image_ref": image_ref, "flags": ["--port=8000"]},
+      )
 
 
 if __name__ == "__main__":
