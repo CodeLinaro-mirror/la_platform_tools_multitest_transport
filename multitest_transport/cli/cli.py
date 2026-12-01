@@ -90,8 +90,9 @@ _LOCAL_VIRTUAL_DEVICE_NODES = ('/dev/kvm', '/dev/vhost-vsock', '/dev/net/tun',
 # Docker seccomp profile as a resource.
 _SECCOMP_PROFILE_PACKAGE = 'multitest_transport.cli'
 _SECCOMP_PROFILE_NAME = 'seccomp.json'
-# Docker seccomp profile copied to host file system.
-_SECCOMP_PROFILE_PATH = os.path.join(_TMP_DIR, 'mtt_seccomp.json')
+# Docker seccomp profile copied to host file system (namespaced per user to
+# avoid collisions in sticky /tmp when the operator changes).
+_SECCOMP_PROFILE_PATH_TEMPLATE = os.path.join(_TMP_DIR, 'mtt_seccomp.%s.json')
 # The help message about remote virtual devices.
 _REMOTE_VIRTUAL_DEVICES_FORMAT_MSG = '<user>@<IP address>/<number of devices>'
 
@@ -401,6 +402,23 @@ def _CheckMttNodePrerequisites(args, host):
                      args.remote_ssh_key, user, host)
 
 
+def _GetSeccompProfilePath(host):
+  """Returns a per-user seccomp profile path in the temporary directory.
+
+  Namespacing the path by effective UID (local) or SSH user (remote) avoids
+  collisions in sticky /tmp when different operators or services run
+  `mtt start` / `mtt restart` on the same host (b/563105502).
+
+  Args:
+    host: an instance of host_util.Host.
+
+  Returns:
+    The path to the seccomp profile.
+  """
+  owner = os.geteuid() if host.context.IsLocal() else host.context.user
+  return _SECCOMP_PROFILE_PATH_TEMPLATE % owner
+
+
 def _CreateSeccompProfile(host):
   """Create a seccomp profile in temporary directory.
 
@@ -410,10 +428,11 @@ def _CreateSeccompProfile(host):
   Returns:
     The path to the seccomp profile.
   """
+  seccomp_profile_path = _GetSeccompProfilePath(host)
   with resources.path(_SECCOMP_PROFILE_PACKAGE,
                       _SECCOMP_PROFILE_NAME) as resource_path:
-    host.context.CopyFile(resource_path, _SECCOMP_PROFILE_PATH)
-  return _SECCOMP_PROFILE_PATH
+    host.context.CopyFile(resource_path, seccomp_profile_path)
+  return seccomp_profile_path
 
 
 def _ParseVersionKey(version_str):

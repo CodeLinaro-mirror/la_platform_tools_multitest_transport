@@ -87,6 +87,9 @@ class CliTest(parameterized.TestCase):
 
     self.mock_context.Run.side_effect = _FilteredRun
     self.mock_context.IsLocal.return_value = True
+    self.geteuid_patcher = mock.patch.object(os, 'geteuid', return_value=1000)
+    self.mock_geteuid = self.geteuid_patcher.start()
+    self.addCleanup(self.geteuid_patcher.stop)
 
     self.mock_socket = mock.MagicMock()
     self.mock_socket.__enter__.return_value = self.mock_socket
@@ -520,7 +523,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -714,7 +717,7 @@ class CliTest(parameterized.TestCase):
             '--security-opt',
             'apparmor:unconfined',
             '--security-opt',
-            'seccomp=/tmp/mtt_seccomp.json',
+            'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod',
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -891,7 +894,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -946,7 +949,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1128,7 +1131,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call([
             'docker', 'cp', '-L',
@@ -1175,7 +1178,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1218,7 +1221,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1264,7 +1267,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1403,7 +1406,7 @@ class CliTest(parameterized.TestCase):
             '--security-opt',
             'apparmor:unconfined',
             '--security-opt',
-            'seccomp=/tmp/mtt_seccomp.json',
+            'seccomp=/tmp/mtt_seccomp.1000.json',
             'animage:atag',
         ]),
         mock.call(['docker', 'start', 'acontainer']),
@@ -1456,7 +1459,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call([  # temp directory copied over to container
             'docker',
@@ -1521,7 +1524,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call([
             'docker', 'cp', '-L',
@@ -1582,7 +1585,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1649,7 +1652,7 @@ class CliTest(parameterized.TestCase):
             '--security-opt',
             'apparmor:unconfined',
             '--security-opt',
-            'seccomp=/tmp/mtt_seccomp.json',
+            'seccomp=/tmp/mtt_seccomp.1000.json',
             'a_docker_image',
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -1722,7 +1725,7 @@ class CliTest(parameterized.TestCase):
             '--device', '/dev/net/tun',
             '--device', '/dev/vhost-net',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1767,7 +1770,7 @@ class CliTest(parameterized.TestCase):
             '--device', '/dev/net/tun',
             '--device', '/dev/vhost-net',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -1816,7 +1819,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             '--arg3', 'value3', '--arg1', 'value1', '--arg2', 'value2',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
@@ -1854,7 +1857,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
     ])
@@ -1888,7 +1891,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
     ])
@@ -1932,7 +1935,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -2015,7 +2018,7 @@ class CliTest(parameterized.TestCase):
               '--cap-add', 'sys_admin',
               '--device', '/dev/fuse',
               '--security-opt', 'apparmor:unconfined',
-              '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+              '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
               'gcr.io/android-mtt/mtt:prod']),
           mock.call(['docker', 'start', 'mtt']),
           mock.call(
@@ -2071,7 +2074,7 @@ class CliTest(parameterized.TestCase):
             '--sysctl', 'net.ipv6.conf.all.disable_ipv6=0',
             '--sysctl', 'net.ipv6.conf.all.forwarding=1',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(['docker', 'start', 'mtt']),
         mock.call(
@@ -2107,7 +2110,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod'
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -2145,7 +2148,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod'
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -2183,7 +2186,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod'
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -2222,7 +2225,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod'
         ]),
         mock.call(['docker', 'start', 'mtt']),
@@ -2267,7 +2270,7 @@ class CliTest(parameterized.TestCase):
             '--cap-add', 'sys_admin',
             '--device', '/dev/fuse',
             '--security-opt', 'apparmor:unconfined',
-            '--security-opt', 'seccomp=/tmp/mtt_seccomp.json',
+            '--security-opt', 'seccomp=/tmp/mtt_seccomp.1000.json',
             'gcr.io/android-mtt/mtt:prod']),
         mock.call(
             ['docker', 'cp', '-L', '/mock/id_rsa', 'mtt:/tmp/rvd_id_rsa']),
@@ -3619,6 +3622,41 @@ class CliTest(parameterized.TestCase):
     args = argparse.Namespace(network=None, use_host_network=False)
     config = mock.MagicMock(network=None, use_host_network=False)
     self.assertEqual('host', cli._GetTargetNetwork(args, config, []))
+
+  def testCreateSeccompProfile_localDifferentUids(self):
+    host = self._CreateHost()
+    self.mock_geteuid.return_value = 1001
+    path_foo = cli._CreateSeccompProfile(host)
+    self.mock_geteuid.return_value = 1002
+    path_bar = cli._CreateSeccompProfile(host)
+    self.mock_geteuid.return_value = 0
+    path_root = cli._CreateSeccompProfile(host)
+
+    self.assertEqual('/tmp/mtt_seccomp.1001.json', path_foo)
+    self.assertEqual('/tmp/mtt_seccomp.1002.json', path_bar)
+    self.assertEqual('/tmp/mtt_seccomp.0.json', path_root)
+    self.assertEqual(
+        [
+            '/tmp/mtt_seccomp.1001.json',
+            '/tmp/mtt_seccomp.1002.json',
+            '/tmp/mtt_seccomp.0.json',
+        ],
+        [call.args[1] for call in self.mock_context.CopyFile.call_args_list],
+    )
+
+  def testCreateSeccompProfile_remoteHostUsesContextUser(self):
+    host = self._CreateHost()
+    self.mock_context.IsLocal.return_value = False
+    self.mock_context.user = 'alice'
+
+    path = cli._CreateSeccompProfile(host)
+
+    self.assertEqual('/tmp/mtt_seccomp.alice.json', path)
+    self.mock_context.CopyFile.assert_called_once()
+    self.assertEqual(
+        '/tmp/mtt_seccomp.alice.json',
+        self.mock_context.CopyFile.call_args.args[1],
+    )
 
 
 _ALL_START_OPTIONS = (
