@@ -23,6 +23,7 @@ import os
 import sys
 from typing import Any, Callable, Iterator, Optional, Sequence
 from multitest_transport.cli import host_env
+from multitest_transport.cli import node_auto_rollout
 from multitest_transport.cli import node_init
 from multitest_transport.cli import node_join
 from multitest_transport.cli import node_permissions
@@ -557,6 +558,166 @@ def _HandleCoreUpgrade(args: argparse.Namespace, role: NodeRole) -> int:
   return 0 if success else 1
 
 
+def _RunAutoRollout(
+    command: str, action: Callable[[node_auto_rollout.Installer], None]
+) -> int:
+  """Runs one `mtt node auto-rollout` command.
+
+  The commands work on the node in the default directories only: the agent
+  calls `mtt node` without directory flags.
+
+  Args:
+    command: Name of the command, quoted back to the operator.
+    action: What the command does with the installer.
+
+  Returns:
+    0 if the command did its work, 1 otherwise.
+  """
+  if os.geteuid() != 0:
+    print(
+        f"ERROR: 'mtt node auto-rollout {command}' writes the agent and its"
+        " systemd units, so it must be run as root. Re-run it with sudo.",
+        file=sys.stderr,
+    )
+    return 1
+  try:
+    action(
+        node_auto_rollout.Installer(
+            static_dir=node_init.DEFAULT_STATIC_DIR,
+            base_dir=_BaseDir(_DEFAULT_BASE_PARENT_DIR),
+        )
+    )
+    return 0
+  except Exception as e:  
+    logger.error("auto-rollout %s failed: %s", command, e)
+    return 1
+
+
+def _HandleAutoRolloutEnable(args: argparse.Namespace) -> int:
+  """Handler for `mtt node auto-rollout enable`."""
+  exit_code = _RunAutoRollout(
+      "enable",
+      lambda installer: installer.Enable(
+          database=args.database,
+          agent_repository=args.agent_repository,
+          agent_version=args.agent_version,
+          drain=args.drain,
+          drain_timeout=args.drain_timeout,
+      ),
+  )
+  if exit_code == 0:
+    print(
+        "Auto-rollout is enabled. The timer is"
+        f" '{node_auto_rollout.TIMER_UNIT}'; the polls are in 'journalctl -u"
+        f" {node_auto_rollout.SERVICE_UNIT}'."
+    )
+  return exit_code
+
+
+def _HandleAutoRolloutUpgrade(args: argparse.Namespace) -> int:
+  """Handler for `mtt node auto-rollout upgrade`."""
+  exit_code = _RunAutoRollout(
+      "upgrade",
+      lambda installer: installer.Upgrade(
+          agent_repository=args.agent_repository,
+          agent_version=args.agent_version,
+      ),
+  )
+  if exit_code == 0:
+    print(
+        f"The agent is version '{args.agent_version}'; the next poll runs it."
+    )
+  return exit_code
+
+
+def _HandleAutoRolloutDisable(args: argparse.Namespace) -> int:
+  """Handler for `mtt node auto-rollout disable`."""
+  exit_code = _RunAutoRollout(
+      "disable", lambda installer: installer.Disable(database=args.database)
+  )
+  if exit_code == 0:
+    print("Auto-rollout is disabled.")
+  return exit_code
+
+
+def _AddAutoRolloutCommands(node_subparsers: Any) -> None:
+  """Adds `mtt node auto-rollout` and its commands."""
+  parser = node_subparsers.add_parser(
+      "auto-rollout",
+      help="Install the agent that upgrades this node in its group's rollouts.",
+  )
+  commands = parser.add_subparsers(
+      title="Auto-rollout Commands", dest="auto_rollout_cmd"
+  )
+
+  agent = argparse.ArgumentParser(add_help=False)
+  agent.add_argument(
+      "--agent_repository",
+      type=str,
+      default=node_auto_rollout.DEFAULT_AGENT_REPOSITORY,
+      help=(
+          "Generic Artifact Registry repository of the agent, as"
+          " projects/<project>/locations/<location>/repositories/<repository>"
+          f" (default: {node_auto_rollout.DEFAULT_AGENT_REPOSITORY})."
+      ),
+  )
+  agent.add_argument(
+      "--agent_version",
+      type=str,
+      required=True,
+      help="Version of the agent to download, for example prod1.",
+  )
+  database = argparse.ArgumentParser(add_help=False)
+  database.add_argument(
+      "--database",
+      type=str,
+      required=True,
+      help="ID of the Firestore database that holds the rollout records.",
+  )
+
+  enable = commands.add_parser(
+      "enable",
+      parents=[agent, database],
+      help=(
+          "Enroll this node in auto-rollout and start the agent's timer. Run"
+          " again, it sets the options again: one that is left out is off."
+      ),
+  )
+  enable.add_argument(
+      "--drain",
+      action=argparse.BooleanOptionalAction,
+      default=False,
+      help=(
+          "Let an upgrade wait for the tests of this node to end. Default is"
+          " false."
+      ),
+  )
+  enable.add_argument(
+      "--drain_timeout",
+      type=int,
+      default=None,
+      help=(
+          "The longest that an upgrade waits for the tests, in seconds; only"
+          " used with --drain. Unset by default, which leaves it to 'mtt'."
+      ),
+  )
+  enable.set_defaults(func=_HandleAutoRolloutEnable)
+
+  upgrade = commands.add_parser(
+      "upgrade",
+      parents=[agent],
+      help="Replace the agent with another version.",
+  )
+  upgrade.set_defaults(func=_HandleAutoRolloutUpgrade)
+
+  disable = commands.add_parser(
+      "disable",
+      parents=[database],
+      help="Stop the agent's timer and opt this node out of auto-rollout.",
+  )
+  disable.set_defaults(func=_HandleAutoRolloutDisable)
+
+
 def AddNodeSubparsers(subparsers: Any) -> None:
   """Registers `mtt node` subparsers.
 
@@ -678,6 +839,11 @@ def AddNodeSubparsers(subparsers: Any) -> None:
 
   # Worker lifecycle
   _AddLifecycleCommands(worker_sub, NodeRole.WORKER)
+
+  # =========================================================================
+  # Auto-rollout Subcommands
+  # =========================================================================
+  _AddAutoRolloutCommands(node_subparsers)
 
 
 def _AddLifecycleCommands(subparsers: Any, role: NodeRole) -> None:

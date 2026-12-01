@@ -23,6 +23,7 @@ from unittest import mock
 from absl.testing import absltest
 from multitest_transport.cli import host_env
 from multitest_transport.cli import node
+from multitest_transport.cli import node_auto_rollout
 from multitest_transport.cli import node_init
 from multitest_transport.cli import node_join
 from multitest_transport.cli import node_permissions
@@ -876,15 +877,114 @@ class NodeCliTest(absltest.TestCase):
       return leaves
 
     leaves = CollectLeafCommands(self.parser)
+    # `init`, `join` and the auto-rollout commands are gated on root instead.
     routine_leaves = [
         (path, leaf_parser)
         for path, leaf_parser in leaves
-        if path[-1] not in ("init", "join")
+        if path[-1] not in ("init", "join") and "auto-rollout" not in path
     ]
     self.assertNotEmpty(routine_leaves)
     for path, _ in routine_leaves:
       args = self.parser.parse_args(list(path))
       self.assertEqual(args.func(args), 1, msg=" ".join(path))
+
+  # =========================================================================
+  # Auto-rollout
+  # =========================================================================
+
+  @mock.patch.object(os, "geteuid", return_value=0)
+  @mock.patch.object(node_auto_rollout, "Installer", autospec=True)
+  def testHandleAutoRolloutEnable(self, mock_installer, unused_geteuid):
+    args = self.parser.parse_args([
+        "node",
+        "auto-rollout",
+        "enable",
+        "--database=rollout",
+        "--agent_version=prod1",
+        "--drain",
+        "--drain_timeout=7200",
+    ])
+
+    self.assertEqual(args.func(args), 0)
+
+    # Always the node in the default directories: the agent knows no other.
+    mock_installer.assert_called_once_with(
+        static_dir="/etc/mtt", base_dir="/var/lib/mttnode"
+    )
+    mock_installer.return_value.Enable.assert_called_once_with(
+        database="rollout",
+        agent_repository=(
+            "projects/omnilab-ats-repo/locations/asia/repositories/rollout"
+        ),
+        agent_version="prod1",
+        drain=True,
+        drain_timeout=7200,
+    )
+
+  @mock.patch.object(os, "geteuid", return_value=0)
+  @mock.patch.object(node_auto_rollout, "Installer", autospec=True)
+  def testHandleAutoRolloutEnable_failureReturnsErrorCode(
+      self, mock_installer, unused_geteuid
+  ):
+    mock_installer.return_value.Enable.side_effect = node_auto_rollout.Error(
+        "no pool"
+    )
+    args = self.parser.parse_args([
+        "node",
+        "auto-rollout",
+        "enable",
+        "--database=rollout",
+        "--agent_version=prod1",
+    ])
+
+    self.assertEqual(args.func(args), 1)
+
+  @mock.patch.object(os, "geteuid", return_value=0)
+  @mock.patch.object(node_auto_rollout, "Installer", autospec=True)
+  def testHandleAutoRolloutUpgrade(self, mock_installer, unused_geteuid):
+    args = self.parser.parse_args([
+        "node",
+        "auto-rollout",
+        "upgrade",
+        "--agent_repository=projects/p/locations/l/repositories/r",
+        "--agent_version=dev2",
+    ])
+
+    self.assertEqual(args.func(args), 0)
+
+    mock_installer.return_value.Upgrade.assert_called_once_with(
+        agent_repository="projects/p/locations/l/repositories/r",
+        agent_version="dev2",
+    )
+
+  @mock.patch.object(os, "geteuid", return_value=0)
+  @mock.patch.object(node_auto_rollout, "Installer", autospec=True)
+  def testHandleAutoRolloutDisable(self, mock_installer, unused_geteuid):
+    args = self.parser.parse_args(
+        ["node", "auto-rollout", "disable", "--database=rollout"]
+    )
+
+    self.assertEqual(args.func(args), 0)
+
+    mock_installer.return_value.Disable.assert_called_once_with(
+        database="rollout"
+    )
+
+  @mock.patch.object(os, "geteuid", return_value=1000)
+  @mock.patch.object(node_auto_rollout, "Installer", autospec=True)
+  def testAutoRolloutCommands_requireRoot(self, mock_installer, unused_geteuid):
+    for argv in (
+        ["enable", "--database=rollout", "--agent_version=prod1"],
+        ["upgrade", "--agent_version=prod1"],
+        ["disable", "--database=rollout"],
+    ):
+      args = self.parser.parse_args(["node", "auto-rollout"] + argv)
+      stderr = io.StringIO()
+      with contextlib.redirect_stderr(stderr):
+        self.assertEqual(args.func(args), 1, msg=argv[0])
+      self.assertIn("must be run as root", stderr.getvalue())
+
+    mock_installer.assert_not_called()
 
 
 if __name__ == "__main__":

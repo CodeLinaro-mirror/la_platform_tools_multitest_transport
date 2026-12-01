@@ -176,6 +176,23 @@ class NodeProvisionTest(absltest.TestCase):
     self.assertTrue(os.path.isdir(os.path.join(self.base_dir, "core")))
     self.mock_image_executor.GetContainerStatus.assert_not_called()
 
+  def testReprovisioning_autoRolloutEnabledIsRefusedBeforeTouchingTheNode(self):
+    timer = self.create_tempfile("mtt-auto-rollout.timer").full_path
+
+    with self.assertRaisesRegex(
+        node_provision.ReprovisionError, "mtt node auto-rollout disable"
+    ):
+      with node_provision.Reprovisioning(
+          self.static_dir,
+          self.base_dir,
+          self.mock_image_executor,
+          auto_rollout_timer=timer,
+      ):
+        self.fail("A node with auto-rollout enabled must not be reset.")
+
+    self.assertFalse(node_lock.IsHeld(self.base_dir))
+    self.mock_image_executor.GetContainerStatus.assert_not_called()
+
   def testReprovisioning_symlinkedBaseDirIsRefusedBeforeTouchingIt(self):
     target = self.create_tempdir().full_path
     link = os.path.join(self.create_tempdir().full_path, "mttnode")

@@ -300,6 +300,19 @@ py_library(
 )
 
 py_library(
+    name = "node_auto_rollout_lib",
+    srcs = [
+        "node_auto_rollout.py",
+    ],
+    strict_deps = False,
+    deps = [
+        ":google_auth_util_lib",
+        ":node_permissions_lib",
+        third_party("google/auth:transport/requests"),
+    ],
+)
+
+py_library(
     name = "node_provision_lib",
     srcs = [
         "node_provision.py",
@@ -307,6 +320,7 @@ py_library(
     strict_deps = False,
     deps = [
         ":docker_image_lib",
+        ":node_auto_rollout_lib",
         ":node_lock_lib",
         ":node_permissions_lib",
         ":node_state_lib",
@@ -376,6 +390,7 @@ py_library(
     strict_deps = False,
     deps = [
         ":host_env_lib",
+        ":node_auto_rollout_lib",
         ":node_init_lib",
         ":node_join_lib",
         ":node_permissions_lib",
@@ -681,6 +696,21 @@ py_test(
 )
 
 py_test(
+    name = "node_auto_rollout_test",
+    srcs = [
+        "node_auto_rollout_test.py",
+    ],
+    strict_deps = False,
+    deps = [
+        ":google_auth_util_lib",
+        ":node_auto_rollout_lib",
+        ":node_permissions_lib",
+        third_party("absl/testing:absltest"),
+        third_party("google/auth:transport/requests"),
+    ],
+)
+
+py_test(
     name = "host_env_test",
     srcs = [
         "host_env_test.py",
@@ -715,6 +745,7 @@ py_test(
     strict_deps = False,
     deps = [
         ":host_env_lib",
+        ":node_auto_rollout_lib",
         ":node_init_lib",
         ":node_join_lib",
         ":node_lib",

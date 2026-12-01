@@ -38,6 +38,7 @@ import os
 import shutil
 from typing import Callable, Iterator, Optional
 from multitest_transport.cli import docker_image
+from multitest_transport.cli import node_auto_rollout
 from multitest_transport.cli import node_lock
 from multitest_transport.cli import node_permissions
 from multitest_transport.cli import node_state
@@ -168,13 +169,15 @@ def Reprovisioning(
     static_dir: str,
     base_dir: str,
     image_executor: Optional[docker_image.DockerImageExecutor] = None,
+    auto_rollout_timer: str = node_auto_rollout.TIMER_PATH,
 ) -> Iterator[Callable[[], None]]:
   """Holds the node for `init`/`join` and yields the reset of base_dir.
 
   Re-provisioning is only allowed on a node that is stopped and that no other
   command is using. A held `.lock` is an operator mistake, reported rather than
   waited for; a running node is reported with what is running, and the
-  operator stops it with the role it was started as.
+  operator stops it with the role it was started as. A host with auto-rollout
+  enabled is refused before anything else.
 
   An existing base_dir is locked before anything else and stays locked until
   the context exits: the reset keeps `.lock`, so nothing can take the node in
@@ -186,16 +189,27 @@ def Reprovisioning(
     static_dir: Root static configuration directory.
     base_dir: Node runtime directory.
     image_executor: Docker executor, injectable for tests.
+    auto_rollout_timer: Path of the timer unit file of auto-rollout, which
+      exists while auto-rollout is enabled.
 
   Yields:
     A function that resets base_dir. Callers invoke it after the static tree
     is committed; role-dependent host preparation follows it in the same hold.
 
   Raises:
-    ReprovisionError: If the paths are unsafe, another command holds the lock,
-      or the core or tunnel is running.
+    ReprovisionError: If the paths are unsafe, auto-rollout is enabled,
+      another command holds the lock, or the core or tunnel is running.
   """
   CheckBaseDirPaths(static_dir, base_dir)
+  # The agent polls for the group the node belongs to now, which is in the
+  # flags of its unit. Provisioning may move the node to another group, and
+  # would leave the agent polling for the old one.
+  if os.path.lexists(auto_rollout_timer):
+    raise ReprovisionError(
+        f"Auto-rollout is enabled on this host ({auto_rollout_timer}"
+        " exists). Run 'sudo mtt node auto-rollout disable' first, then"
+        " re-run, then enable auto-rollout again."
+    )
   lock_fds: list[int] = []
 
   def _Lock() -> None:
